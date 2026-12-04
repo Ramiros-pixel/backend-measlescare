@@ -28,6 +28,8 @@ RFID_UID_PATTERN: str = r"^[0-9A-F]{4,32}$"
 # device_id MQTT yang diizinkan (dipisah koma).
 ALLOWED_DEVICES: frozenset[str] = frozenset(
     d.strip()
-    for d in os.getenv("MQTT_ALLOWED_DEVICES", "ESP32_SENSOR_01").split(",")
+    for d in os.getenv(
+        "MQTT_ALLOWED_DEVICES", "kiosk-01,ESP32_SENSOR_01"
+    ).split(",")
     if d.strip()
 )

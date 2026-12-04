@@ -1,6 +1,6 @@
 """Bridge MQTT -> Backend: adapter tipis.
 
-Subscribe topik `measlescare/+/reading`, parse JSON, normalisasi field
+Subscribe topik `measlescare/sensor/reading`, parse JSON, normalisasi field
 `object_temp` (backward-compat `suhu`), lalu kirim ke backend FastAPI melalui
 endpoint internal `POST /api/kiosk-session/reading` (header `X-Kiosk-Key`).
 
@@ -214,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     mqtt_port = int(_cfg("MQTT_PORT", "1883"))
     mqtt_user = _cfg("MQTT_USER", "") or None
     mqtt_password = _cfg("MQTT_PASSWORD", "") or None
-    subscribe_topic = _cfg("MQTT_SUBSCRIBE_TOPIC", "measlescare/+/reading")
+    subscribe_topic = _cfg("MQTT_SUBSCRIBE_TOPIC", "measlescare/sensor/reading")
     backend_url = _cfg("BACKEND_URL", "http://127.0.0.1:8000")
     kiosk_key = _cfg("KIOSK_API_KEY", "")
 

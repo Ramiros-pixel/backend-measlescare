@@ -5,13 +5,16 @@ hanya untuk demo jaringan tertutup. Untuk produksi, letakkan kiosk di belakang
 gateway/perangkat tepercaya; secret yang dikirim browser bukan secret kuat.
 """
 import hmac
-from fastapi import APIRouter, Depends, Header, HTTPException
+from datetime import datetime, timedelta
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.security import DbSession
 from app.models.gejala import User, PatientCard, KioskDevice
+from app.models.sensor import SensorReading
 from app.routers.kiosk_session import _device_from_key
 from app.core.rate_limit import rate_limit_rfid
 from app.routers.face import _decode_frame
@@ -27,6 +30,33 @@ def verify_kiosk_device(
 ) -> KioskDevice:
     """Unifikasi autentikasi perangkat kiosk berbasis database KioskDevice."""
     return _device_from_key(db, x_kiosk_key)
+
+
+@router.get("/rfid/latest", dependencies=[Depends(verify_kiosk_device)])
+def latest_rfid_scan(
+    db: DbSession,
+    after_id: int = Query(default=0, ge=0),
+):
+    """Ambil scan RFID terbaru dari MQTT; validasi registrasi dilakukan saat identifikasi."""
+    cutoff = datetime.utcnow() - timedelta(seconds=15)
+    reading = (
+        db.query(SensorReading)
+        .filter(
+            SensorReading.id_reading > after_id,
+            SensorReading.rfid_uid.is_not(None),
+            SensorReading.received_at >= cutoff,
+        )
+        .order_by(SensorReading.id_reading.desc())
+        .first()
+    )
+    if reading is None:
+        return {"data": None}
+    return {
+        "data": {
+            "id_reading": reading.id_reading,
+            "rfid_uid": reading.rfid_uid,
+        }
+    }
 
 
 class IdentifyRFIDIn(BaseModel):
