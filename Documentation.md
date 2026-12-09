@@ -47,6 +47,23 @@ Saat pertama kali start, aplikasi otomatis membuat tabel sesuai ERD
 
 ---
 
+## Akses publik dengan Tailscale Funnel
+
+Backend dapat diakses dari internet lewat HTTPS Funnel pada mount `/api`. Compose mengikat port backend ke `127.0.0.1:8000`, jadi backend tidak membuka port 8000 langsung ke jaringan. Skrip menjalankan Funnel pada port HTTPS 443 dan meneruskan `https://<nama-node>.<tailnet>.ts.net/api/...` ke `http://127.0.0.1:8000/...` (Compose mengatur `API_PREFIX=""`).
+
+Prasyarat: Tailscale aktif pada host yang sama dengan backend, MagicDNS dan HTTPS aktif di tailnet, serta kebijakan tailnet mengizinkan Funnel. Akses pertama mungkin meminta persetujuan Funnel di admin Tailscale. Funnel membuat endpoint dapat diakses publik; pastikan rahasia `.env` kuat dan ganti kredensial admin seed (`admin` / `admin123`) sebelum mengaktifkannya.
+
+```bash
+cd backend-measlescare
+# Pastikan backend dan database berjalan, misalnya: docker compose up -d backend
+./scripts/tailscale-funnel.sh enable
+./scripts/tailscale-funnel.sh status
+```
+
+Matikan mount ini dengan `./scripts/tailscale-funnel.sh disable`. Perintah `disable` hanya menonaktifkan konfigurasi Funnel `/api` pada port 443. Untuk melihat nama host publik, gunakan keluaran `status` atau `tailscale status`.
+
+Untuk frontend yang di-deploy terpisah, set `VITE_API_BASE_URL` ke origin Funnel, misalnya `https://nama-node.nama-tailnet.ts.net` (tanpa `/api`; frontend menambahkan `/api` sendiri). Health check lokal backend tetap `http://127.0.0.1:8000/`.
+
 ## Endpoint
 
 ### Meta
@@ -69,10 +86,11 @@ Body:
 {
   "NIK": "3201234567890001",
   "Name": "Bagas Pratama",
-  "Tgl_lahir": "2003-05-17",
+  "Tempat_Tgl_Lahir": "Bandung, 17 Mei 2003",
   "Alamat": "Jl. Merdeka No. 10, Bandung",
   "id_Role": "R2",
-  "password": "rahasia123"
+  "password": "rahasia123",
+  "rfid_uid": "E0040100ABCDEF0001"
 }
 ```
 
@@ -89,8 +107,8 @@ Respons **201**:
 }
 ```
 
-Error: `409` NIK sudah terdaftar · `400` id_Role tidak valid.
-Password di-hash **bcrypt** sebelum disimpan.
+Error: `409` NIK atau kartu RFID sudah terdaftar · `422` UID bukan 4-32 karakter heksadesimal.
+UID dinormalisasi ke huruf besar dan disimpan pada `patient_cards` bersama NIK. Password di-hash **bcrypt** sebelum disimpan. Pendaftaran publik selalu membuat role `R2`; nilai `id_Role` dari klien tidak memberi hak memilih role.
 
 #### `POST /api/auth/login` — login, dapat token
 Body:
@@ -106,6 +124,18 @@ Respons **200**:
 ```
 
 Error: `401` NIK atau password salah.
+
+#### `POST /api/auth/login/rfid` — login dengan kartu RFID
+Body:
+
+```json
+{ "rfid_uid": "E0040100ABCDEF0001" }
+```
+
+Respons **200** sama seperti `/api/auth/login` dan berisi JWT Bearer. UID kartu dicocokkan dengan `patient_cards`; hanya akun ber-role User yang dapat login lewat kartu. Frontend kiosk menerima scan dari `GET /api/kiosk/rfid/latest` (reader MFRC522 mengirim melalui MQTT), lalu mengirim UID ke endpoint login ini.
+Error: `401` kartu tidak terdaftar atau bukan akun User · `422` format request tidak valid.
+
+Login RFID menerbitkan token sesi aplikasi yang sama dengan login kata sandi. Kartu menjadi kredensial pemegang; siapa pun yang membawa atau menyalin UID dapat menggunakannya.
 
 #### `GET /api/auth/me` — profil user yang sedang login *(Bearer)*
 Respons **200**:
@@ -238,16 +268,43 @@ Admin: semua · User: hanya rekaman pada gejala miliknya. Query `limit` sama sep
 
 ## Integrasi Sensor (MQTT -> Database)
 
+### `GET /api/kiosk-session/reading/latest`
+
+- **Auth:** header `X-Kiosk-Key` dan `X-Kiosk-Session` (sesi aktif, terikat device).
+- **Request:** tanpa body.
+- **Response 200:** `{ "data": { "event_id": "...", "suhu": 36.7, "received_at": "..." }, "message": "..." }`.
+  Bila belum ada data: `{ "data": null, "message": "..." }`.
+- **Error:** `401` kunci/sesi tidak valid atau kedaluwarsa; `403` sesi milik device lain.
+- Hanya record `ACCEPTED` yang terikat pada sesi dari token dikembalikan.
+
+### `GET /api/kiosk/rfid/latest?after_id=<id>`
+
+- **Auth:** header `X-Kiosk-Key` milik perangkat kiosk aktif.
+- **Request:** query `after_id` opsional (integer, default `0`), tanpa body.
+- **Response 200:** `{ "data": { "id_reading": 123, "rfid_uid": "..." } }`, atau `{ "data": null }`.
+- Scan 15 detik terakhir dikembalikan hanya ke perangkat kiosk; registrasi UID diperiksa oleh endpoint identifikasi.
+- Dipakai frontend kiosk untuk mendeteksi scan MQTT; setelah itu frontend memanggil `POST /api/kiosk-session/identify-rfid` untuk membuka sesi skrining.
+
+### `POST /api/kiosk-session/identify-rfid`
+
+- **Auth:** header `X-Kiosk-Key` perangkat kiosk.
+- **Request:** `{ "rfid_uid": "E0040100ABCDEF0001" }`.
+- **Response 200:** token sesi kiosk dan data pasien (`NIK`, `Name`, `Tempat_Tgl_Lahir`); sesi berlaku 20 menit dan terikat ke perangkat.
+- **Error:** `401` perangkat tidak valid; `404` UID/kartu pasien tidak terdaftar; `429` terlalu banyak permintaan.
+- Scan kartu terdaftar membuat sesi langsung. Sesi aktif lama pada perangkat yang sama dicabut agar pembacaan sensor tetap terikat ke satu pasien.
+
 Bukan endpoint REST — alur data sensor kiosk ke database. Implementasi lengkap
 di folder `integrasi_sensor/` (README di sana), ringkasan:
 
 - **Publisher (firmware)** — `integrasi_sensor/firmware/sensor_publisher.py`,
   berjalan di Orange Pi / Raspberry Pi: membaca RFID (MFRC522) + suhu IR
-  (MLX90614), publish JSON QoS 1 ke topik `measlescare/<DEVICE_ID>/reading`.
+  (MLX90614), publish JSON QoS 1 ke topik `measlescare/sensor/reading`.
 - **Bridge** — `integrasi_sensor/bridge/mqtt_bridge.py`, proses Python terpisah
-  dari backend FastAPI: subscribe topik `measlescare/+/reading`, memetakan
-  `rfid_uid` -> `NIK` lewat tabel `patient_cards`, lalu menyimpan baris
-  `Gejala` baru (`Suhu` terisi, `Batuk` NULL, `Tanggal` otomatis).
+  dari backend FastAPI: subscribe topik `measlescare/sensor/reading` dan
+  meneruskan payload ke endpoint internal `POST /api/kiosk-session/reading`.
+  Backend memvalidasi device/sesi dan mencatat pembacaan di `sensor_readings`.
+- **Frontend kiosk** — polling endpoint `GET /api/kiosk-session/reading/latest`
+  selama langkah suhu. Suhu valid terbaru untuk sesi tersebut mengisi kolom suhu.
 - **Broker** — service `mosquitto` di `docker-compose.yml` (port 1883).
 
 Contoh payload publisher:
@@ -255,6 +312,7 @@ Contoh payload publisher:
 ```json
 {
   "device_id": "kiosk-01",
+  "event_id": "unique-event-id",
   "rfid_uid": "E0040100ABCDEF0001",
   "suhu": 36.7,
   "sensor": "mlx90614",
@@ -262,11 +320,11 @@ Contoh payload publisher:
 }
 ```
 
-Aturan penyimpanan bridge: kartu yang belum ada di `patient_cards` otomatis
-didaftarkan (`Users` NIK 16 digit deterministik dari hash hex UID, role R2,
-password `rfid123`, `Name="Pasien <HEX>"`, + `PatientCard`); matikan dengan
-`RFID_AUTO_REGISTER=false`. Suhu di luar rentang 25-45 °C dilewati; duplikat
-pengiriman ulang QoS 1 dilewati. GPIO & sistem kerja: `HARDWARE_DOCUMENTATION.md`.
+Pembacaan hanya diterima saat ada tepat satu sesi kiosk aktif, device terdaftar
+di `MQTT_ALLOWED_DEVICES`, suhu 30-45 °C, dan UID (bila ada) cocok dengan pasien
+sesi. Duplikat `event_id` dilewati. Endpoint latest mengharuskan `X-Kiosk-Key`
+dan `X-Kiosk-Session` yang valid serta hanya mengembalikan pembacaan ACCEPTED
+untuk sesi itu. GPIO & sistem kerja: `HARDWARE_DOCUMENTATION.md`.
 Hasil sensor adalah alat bantu pencatatan, bukan diagnosis medis.
 
 ---

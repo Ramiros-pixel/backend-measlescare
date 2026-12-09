@@ -123,7 +123,8 @@ Contoh nilai: `integrasi_sensor/config.example.env`.
 | `MQTT_USER` / `MQTT_PASSWORD` | kosong | publisher & bridge | autentikasi perangkat |
 | `DEVICE_ID` | `kiosk-01` | publisher | id perangkat di topik & payload |
 | `MQTT_TOPIC_PREFIX` | `measlescare` | publisher | awalan topik |
-| `MQTT_SUBSCRIBE_TOPIC` | `measlescare/+/reading` | bridge | topik subscribe |
+| `MQTT_SUBSCRIBE_TOPIC` | `measlescare/sensor/reading` | bridge | topik subscribe |
+| `MQTT_PUBLISH_TOPIC` | `measlescare/sensor/reading` | publisher | topik publish |
 | `SUHU_SAMPLES` | `5` | publisher | jumlah sampel suhu (median) |
 | `RFID_DEBOUNCE_SEC` | `2` | publisher | jeda antar pembacaan |
 | `SUHU_MIN` / `SUHU_MAX` | `25` / `45` | bridge | rentang suhu valid (°C) |
@@ -166,11 +167,12 @@ docker compose exec mosquitto mosquitto_sub -t "measlescare/#" -v
 
 | Topik | Arah | Payload |
 | :--- | :--- | :--- |
-| `measlescare/<DEVICE_ID>/reading` | publisher -> bridge | JSON (contoh di bawah) |
+| `measlescare/sensor/reading` | publisher -> bridge | JSON (contoh di bawah) |
 
 ```json
 {
   "device_id": "kiosk-01",
+  "event_id": "unique-event-id",
   "rfid_uid": "E0040100ABCDEF0001",
   "suhu": 36.7,
   "sensor": "mlx90614",

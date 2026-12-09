@@ -63,7 +63,6 @@ def main(argv: list[str] | None = None) -> int:
     mqtt_user = _cfg("MQTT_USER", "") or None
     mqtt_password = _cfg("MQTT_PASSWORD", "") or None
     device_id = _cfg("DEVICE_ID", "kiosk-01")
-    topic_prefix = _cfg("MQTT_TOPIC_PREFIX", "measlescare")
     suhu_samples = int(_cfg("SUHU_SAMPLES", "5"))
     debounce = float(_cfg("RFID_DEBOUNCE_SEC", "2"))
     i2c_bus = int(_cfg("I2C_BUS", "1"))
@@ -96,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
     client.reconnect_delay_set(min_delay=1, max_delay=30)
     client.connect(mqtt_host, mqtt_port, keepalive=60)
     client.loop_start()
-    topic = f"{topic_prefix}/{device_id}/reading"
+    topic = _cfg("MQTT_PUBLISH_TOPIC", "measlescare/sensor/reading")
     log.info("terhubung ke %s:%d, publish ke %s (QoS 1)", mqtt_host, mqtt_port, topic)
 
     running = True
@@ -126,6 +125,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
 
             payload = {
+                "event_id": uuid.uuid4().hex,
                 "device_id": device_id,
                 "rfid_uid": rfid_uid,
                 "suhu": round(suhu, 2),

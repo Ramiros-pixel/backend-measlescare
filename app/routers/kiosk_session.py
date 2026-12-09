@@ -7,13 +7,16 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from sqlalchemy import desc
 
 from app.core.security import DbSession, verify_password
-from app.core.rate_limit import rate_limit_session_create
-from app.models.gejala import Gejala, User
+from app.core.rate_limit import rate_limit_sensor_reading, rate_limit_session_create
+from app.models.gejala import Gejala, PatientCard, User
 from app.models.kiosk_session import KioskDevice, KioskSession
+from app.models.sensor import SensorReading
 from app.routers.face import _decode_frame
 from app.services import face_engine
+from app.services.sensor_service import ingest_sensor_reading
 
 router = APIRouter(prefix="/kiosk-session", tags=["Kiosk Session"])
 
@@ -27,9 +30,24 @@ class IdentifyFaceSessionIn(BaseModel):
     image: str = Field(min_length=20, description="Citra wajah pasien base64 JPEG/PNG")
 
 
+class IdentifyRFIDSessionIn(BaseModel):
+    rfid_uid: str = Field(min_length=2, max_length=64)
+
+
 class CreateGejalaIn(BaseModel):
     Suhu: float | None = Field(default=None, ge=30, le=45)
     Batuk: str | None = Field(default=None, max_length=20)
+
+
+class SensorReadingIn(BaseModel):
+    event_id: str = Field(min_length=1, max_length=64)
+    device_id: str = Field(min_length=1, max_length=64)
+    rfid_uid: str | None = Field(default=None, max_length=64)
+    object_temp: float | None = None
+    ambient_temp: float | None = None
+    uptime_ms: int | None = None
+    source_format: str = Field(default="esp32", max_length=20)
+    raw_payload: str | None = None
 
 
 def _device_from_key(db: Session, x_kiosk_key: str | None) -> KioskDevice:
@@ -83,6 +101,54 @@ def _session_from_token(
     return session, nik
 
 
+@router.post("/identify-rfid", dependencies=[Depends(rate_limit_session_create)])
+def identify_rfid_and_create_session(
+    payload: IdentifyRFIDSessionIn,
+    db: DbSession,
+    x_kiosk_key: str | None = Header(default=None, alias="X-Kiosk-Key"),
+):
+    """Autentikasi kartu terdaftar dan terbitkan sesi kiosk untuk skrining."""
+    device = _device_from_key(db, x_kiosk_key)
+    card = (
+        db.query(PatientCard)
+        .filter(PatientCard.rfid_uid == payload.rfid_uid.strip().upper())
+        .first()
+    )
+    patient = db.get(User, card.NIK) if card else None
+    if patient is None or patient.id_Role != "R2":
+        raise HTTPException(status_code=404, detail="Kartu RFID atau pasien tidak terdaftar")
+
+    # Satu perangkat kiosk hanya boleh memiliki satu sesi aktif agar pembacaan
+    # MQTT berikutnya tidak ambigu saat dipasangkan ke pasien.
+    db.query(KioskSession).filter(
+        KioskSession.id_device == device.id_device,
+        KioskSession.revoked.is_(False),
+    ).update({KioskSession.revoked: True}, synchronize_session=False)
+
+    session_id = str(uuid.uuid4())
+    token = f"{session_id}|{patient.NIK}|{secrets.token_urlsafe(32)}"
+    row = KioskSession(
+        id_session=session_id,
+        id_device=device.id_device,
+        NIK=patient.NIK,
+        token_hash=hashlib.sha256(token.encode("utf-8")).hexdigest(),
+        expires_at=datetime.utcnow() + timedelta(minutes=20),
+        revoked=False,
+    )
+    db.add(row)
+    db.commit()
+    return {
+        "access_token": token,
+        "token_type": "Kiosk",
+        "expires_in": 1200,
+        "patient": {
+            "NIK": patient.NIK,
+            "Name": patient.Name,
+            "Tempat_Tgl_Lahir": patient.Tempat_Tgl_Lahir,
+        },
+    }
+
+
 @router.post("/create", dependencies=[Depends(rate_limit_session_create)])
 def create_kiosk_session(
     payload: CreateSessionIn,
@@ -109,6 +175,7 @@ def create_kiosk_session(
     row = KioskSession(
         id_session=session_id,
         id_device=device.id_device,
+        NIK=patient.NIK,
         token_hash=token_hash,
         expires_at=datetime.utcnow() + timedelta(minutes=20),
         revoked=False,
@@ -163,6 +230,7 @@ def identify_face_and_create_session(
     row = KioskSession(
         id_session=session_id,
         id_device=device.id_device,
+        NIK=patient.NIK,
         token_hash=token_hash,
         expires_at=datetime.utcnow() + timedelta(minutes=20),
         revoked=False,
@@ -224,4 +292,51 @@ def revoke_kiosk_session(
     session.revoked = True
     db.commit()
     return {"message": "Sesi kiosk berhasil ditutup", "revoked": True}
+
+
+@router.post("/reading", dependencies=[Depends(rate_limit_sensor_reading)])
+def ingest_sensor_reading_endpoint(
+    payload: SensorReadingIn,
+    db: DbSession,
+    x_kiosk_key: str | None = Header(default=None, alias="X-Kiosk-Key"),
+):
+    """Endpoint internal telemetri sensor (dipanggil bridge, bukan publik).
+
+    Autentikasi perangkat via X-Kiosk-Key; identitas pasien diambil dari
+    sesi aktif perangkat (bukan dari rfid_uid). Seluruh keputusan status
+    direkam di tabel sensor_readings.
+    """
+    device = _device_from_key(db, x_kiosk_key)
+    return ingest_sensor_reading(db, payload.model_dump(), device)
+
+
+@router.get("/reading/latest")
+def latest_sensor_reading(
+    db: DbSession,
+    x_kiosk_session: str | None = Header(default=None, alias="X-Kiosk-Session"),
+    x_kiosk_key: str | None = Header(default=None, alias="X-Kiosk-Key"),
+):
+    """Baca suhu valid terbaru untuk sesi kiosk yang sedang terautentikasi."""
+    device = _device_from_key(db, x_kiosk_key)
+    session, _nik = _session_from_token(db, x_kiosk_session, calling_device=device)
+    row = (
+        db.query(SensorReading)
+        .filter(
+            SensorReading.id_session == session.id_session,
+            SensorReading.status == "ACCEPTED",
+            SensorReading.object_temp.is_not(None),
+        )
+        .order_by(desc(SensorReading.received_at), desc(SensorReading.id_reading))
+        .first()
+    )
+    if row is None:
+        return {"data": None, "message": "Belum ada pembacaan sensor untuk sesi ini."}
+    return {
+        "data": {
+            "event_id": row.event_id,
+            "suhu": row.object_temp,
+            "received_at": row.received_at,
+        },
+        "message": "Pembacaan sensor terbaru tersedia.",
+    }
 
