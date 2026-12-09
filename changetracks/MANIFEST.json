@@ -1,7 +1,7 @@
 {
   "project": "backend-measlescare",
   "convention": "1 folder per file; subfolder per prompt",
-  "updated_at": "2026-11-18T18:18:24+00:00",
+  "updated_at": "2026-12-04T04:34:26+00:00",
   "tracks": [
     {
       "file": "AGENTS.md",
@@ -205,6 +205,48 @@
       "summary": "hardware-doc-dan-auto-registrasi-rfid",
       "prompt": "buatkan documentation pada folder HARDWARE_DOCUMENTATION.md isinya gpio setiap sensor dan buatkan saya cara run dan sistem kerja kemudian ganti juga buat inisialisasi rfid dengan component yang diperlukan pada database jadi ketika pembacaan code hex rfid terbaca otomatis mengisi labeling data yang sudah diberikan pada hexa chip kartu rfid tersebut (jadi buat seolah olah kartu itu udah punya data berdasarkan hex yang ada di chip rfid)",
       "at": "2026-11-18T18:18:24+00:00"
+    },
+    {
+      "file": "app/routers/auth.py",
+      "folder": "app__routers__auth.py/001_2026-12-04_register-dan-login-rfid",
+      "summary": "register-dan-login-rfid",
+      "prompt": "Tambahkan register akun dengan kartu RFID dan login cukup dengan tap kartu; hubungkan dengan backend, database, dan frontend.",
+      "at": "2026-12-04T04:12:30+00:00"
+    },
+    {
+      "file": "app/schemas/main.py",
+      "folder": "app__schemas__main.py/001_2026-12-04_skema-rfid-auth",
+      "summary": "skema-rfid-auth",
+      "prompt": "Tambahkan register akun dengan kartu RFID dan login cukup dengan tap kartu; hubungkan dengan backend, database, dan frontend.",
+      "at": "2026-12-04T04:12:30+00:00"
+    },
+    {
+      "file": "Documentation.md",
+      "folder": "Documentation.md/003_2026-12-04_dokumentasi-register-rfid",
+      "summary": "dokumentasi-register-rfid",
+      "prompt": "Tambahkan register akun dengan kartu RFID dan login cukup dengan tap kartu; hubungkan dengan backend, database, dan frontend.",
+      "at": "2026-12-04T04:12:30+00:00"
+    },
+    {
+      "file": "dokumentasi_database_erd.md",
+      "folder": "dokumentasi_database_erd.md/001_2026-12-04_erd-patient-card",
+      "summary": "erd-patient-card",
+      "prompt": "Tambahkan register akun dengan kartu RFID dan login cukup dengan tap kartu; hubungkan dengan backend, database, dan frontend.",
+      "at": "2026-12-04T04:12:30+00:00"
+    },
+    {
+      "file": "Documentation.md",
+      "folder": "Documentation.md/004_2026-12-04_dokumentasi-tailscale-funnel",
+      "summary": "dokumentasi-tailscale-funnel",
+      "prompt": "integrasikan backend dengan menggunakan funnel tailscale",
+      "at": "2026-12-04T04:34:26+00:00"
+    },
+    {
+      "file": "scripts/tailscale-funnel.sh",
+      "folder": "scripts__tailscale-funnel.sh/001_2026-12-04_skrip-tailscale-funnel",
+      "summary": "skrip-tailscale-funnel",
+      "prompt": "integrasikan backend dengan menggunakan funnel tailscale",
+      "at": "2026-12-04T04:34:26+00:00"
     }
   ]
 }

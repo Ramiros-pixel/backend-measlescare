@@ -47,6 +47,23 @@ Saat pertama kali start, aplikasi otomatis membuat tabel sesuai ERD
 
 ---
 
+## Akses publik dengan Tailscale Funnel
+
+Backend dapat diakses dari internet lewat HTTPS Funnel pada mount `/api`. Compose mengikat port backend ke `127.0.0.1:8000`, jadi backend tidak membuka port 8000 langsung ke jaringan. Skrip menjalankan Funnel pada port HTTPS 443 dan meneruskan `https://<nama-node>.<tailnet>.ts.net/api/...` ke `http://127.0.0.1:8000/...` (Compose mengatur `API_PREFIX=""`).
+
+Prasyarat: Tailscale aktif pada host yang sama dengan backend, MagicDNS dan HTTPS aktif di tailnet, serta kebijakan tailnet mengizinkan Funnel. Akses pertama mungkin meminta persetujuan Funnel di admin Tailscale. Funnel membuat endpoint dapat diakses publik; pastikan rahasia `.env` kuat dan ganti kredensial admin seed (`admin` / `admin123`) sebelum mengaktifkannya.
+
+```bash
+cd backend-measlescare
+# Pastikan backend dan database berjalan, misalnya: docker compose up -d backend
+./scripts/tailscale-funnel.sh enable
+./scripts/tailscale-funnel.sh status
+```
+
+Matikan mount ini dengan `./scripts/tailscale-funnel.sh disable`. Perintah `disable` hanya menonaktifkan konfigurasi Funnel `/api` pada port 443. Untuk melihat nama host publik, gunakan keluaran `status` atau `tailscale status`.
+
+Untuk frontend yang di-deploy terpisah, set `VITE_API_BASE_URL` ke origin Funnel, misalnya `https://nama-node.nama-tailnet.ts.net` (tanpa `/api`; frontend menambahkan `/api` sendiri). Health check lokal backend tetap `http://127.0.0.1:8000/`.
+
 ## Endpoint
 
 ### Meta
@@ -69,10 +86,11 @@ Body:
 {
   "NIK": "3201234567890001",
   "Name": "Bagas Pratama",
-  "Tgl_lahir": "2003-05-17",
+  "Tempat_Tgl_Lahir": "Bandung, 17 Mei 2003",
   "Alamat": "Jl. Merdeka No. 10, Bandung",
   "id_Role": "R2",
-  "password": "rahasia123"
+  "password": "rahasia123",
+  "rfid_uid": "E0040100ABCDEF0001"
 }
 ```
 
@@ -89,8 +107,8 @@ Respons **201**:
 }
 ```
 
-Error: `409` NIK sudah terdaftar · `400` id_Role tidak valid.
-Password di-hash **bcrypt** sebelum disimpan.
+Error: `409` NIK atau kartu RFID sudah terdaftar · `422` UID bukan 4-32 karakter heksadesimal.
+UID dinormalisasi ke huruf besar dan disimpan pada `patient_cards` bersama NIK. Password di-hash **bcrypt** sebelum disimpan. Pendaftaran publik selalu membuat role `R2`; nilai `id_Role` dari klien tidak memberi hak memilih role.
 
 #### `POST /api/auth/login` — login, dapat token
 Body:
@@ -106,6 +124,18 @@ Respons **200**:
 ```
 
 Error: `401` NIK atau password salah.
+
+#### `POST /api/auth/login/rfid` — login dengan kartu RFID
+Body:
+
+```json
+{ "rfid_uid": "E0040100ABCDEF0001" }
+```
+
+Respons **200** sama seperti `/api/auth/login` dan berisi JWT Bearer. UID kartu dicocokkan dengan `patient_cards`; hanya akun ber-role User yang dapat login lewat kartu. Frontend kiosk menerima scan dari `GET /api/kiosk/rfid/latest` (reader MFRC522 mengirim melalui MQTT), lalu mengirim UID ke endpoint login ini.
+Error: `401` kartu tidak terdaftar atau bukan akun User · `422` format request tidak valid.
+
+Login RFID menerbitkan token sesi aplikasi yang sama dengan login kata sandi. Kartu menjadi kredensial pemegang; siapa pun yang membawa atau menyalin UID dapat menggunakannya.
 
 #### `GET /api/auth/me` — profil user yang sedang login *(Bearer)*
 Respons **200**:

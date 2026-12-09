@@ -15,6 +15,10 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, examples=["rahasia123"])
 
 
+class RFIDLoginRequest(BaseModel):
+    rfid_uid: str = Field(min_length=4, max_length=32, examples=["E0040100ABCDEF0001"])
+
+
 # ---------- User ----------
 class UserBase(BaseModel):
     NIK: str = Field(min_length=16, max_length=16, examples=["3201234567890001"])
@@ -28,6 +32,7 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(min_length=6, examples=["rahasia123"])
+    rfid_uid: str = Field(min_length=4, max_length=32, examples=["E0040100ABCDEF0001"])
 
 
 class UserOut(BaseModel):

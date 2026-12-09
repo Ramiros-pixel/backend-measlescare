@@ -1,0 +1,26 @@
+--- a/Documentation.md
++++ b/Documentation.md
+@@ -46,6 +46,23 @@
+ - Akun admin default: **NIK `admin` / password `admin123`** (segera ganti untuk production)
+ 
+ ---
++
++## Akses publik dengan Tailscale Funnel
++
++Backend dapat diakses dari internet lewat HTTPS Funnel pada mount `/api`. Compose mengikat port backend ke `127.0.0.1:8000`, jadi backend tidak membuka port 8000 langsung ke jaringan. Skrip menjalankan Funnel pada port HTTPS 443 dan meneruskan `https://<nama-node>.<tailnet>.ts.net/api/...` ke `http://127.0.0.1:8000/...` (Compose mengatur `API_PREFIX=""`).
++
++Prasyarat: Tailscale aktif pada host yang sama dengan backend, MagicDNS dan HTTPS aktif di tailnet, serta kebijakan tailnet mengizinkan Funnel. Akses pertama mungkin meminta persetujuan Funnel di admin Tailscale. Funnel membuat endpoint dapat diakses publik; pastikan rahasia `.env` kuat dan ganti kredensial admin seed (`admin` / `admin123`) sebelum mengaktifkannya.
++
++```bash
++cd backend-measlescare
++# Pastikan backend dan database berjalan, misalnya: docker compose up -d backend
++./scripts/tailscale-funnel.sh enable
++./scripts/tailscale-funnel.sh status
++```
++
++Matikan mount ini dengan `./scripts/tailscale-funnel.sh disable`. Perintah `disable` hanya menonaktifkan konfigurasi Funnel `/api` pada port 443. Untuk melihat nama host publik, gunakan keluaran `status` atau `tailscale status`.
++
++Untuk frontend yang di-deploy terpisah, set `VITE_API_BASE_URL` ke origin Funnel, misalnya `https://nama-node.nama-tailnet.ts.net` (tanpa `/api`; frontend menambahkan `/api` sendiri). Health check lokal backend tetap `http://127.0.0.1:8000/`.
+ 
+ ## Endpoint
+ 
