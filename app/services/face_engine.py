@@ -30,7 +30,7 @@ TRAINER_DIR = FACE_DIR.parent / "trainer"
 MODEL_PATH = TRAINER_DIR / "face_model.yml"
 LABEL_PATH = TRAINER_DIR / "labels.json"
 
-SAMPLE_TARGET = 100          # jumlah sampel minimal sebelum boleh training
+SAMPLE_TARGET = 50        # jumlah sampel minimal sebelum boleh training
 SAMPLE_MAX = 200             # batas sampel per user
 FACE_SIZE = (200, 200)
 CONFIDENCE_THRESHOLD = 70    # LBPH: semakin kecil = semakin yakin

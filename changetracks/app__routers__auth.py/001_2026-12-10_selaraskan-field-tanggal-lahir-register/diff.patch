@@ -1,0 +1,21 @@
+--- a/app/routers/auth.py
++++ b/app/routers/auth.py
+@@ -28,12 +28,12 @@
+         raise HTTPException(status_code=409, detail="NIK sudah terdaftar")
+ 
+     user = User(
+-            NIK=payload.NIK,
+-            Name=payload.Name,
+-            Tgl_lahir=payload.Tempat_Tgl_Lahir,  # <-- Ubah baris ini
+-            Alamat=payload.Alamat,
+-            password=hash_password(payload.password),
+-            id_Role=payload.id_Role,
++        NIK=payload.NIK,
++        Name=payload.Name,
++        Tempat_Tgl_Lahir=payload.Tempat_Tgl_Lahir,
++        Alamat=payload.Alamat,
++        password=hash_password(payload.password),
++        id_Role=payload.id_Role,
+     )
+     db.add(user)
+     try:

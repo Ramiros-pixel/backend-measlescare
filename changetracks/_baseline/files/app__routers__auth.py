@@ -21,28 +21,28 @@ def _to_user_out(db, user: User) -> UserOut:
     return data
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(payload: UserCreate, db: DbSession):
-    """Daftar akun baru. id_Role harus sudah ada di tabel Role (mis. R1=Admin, R2=User)."""
-    if db.get(User, payload.NIK):
-        raise HTTPException(status_code=409, detail="NIK sudah terdaftar")
+# @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+# def register(payload: UserCreate, db: DbSession):
+#     """Daftar akun baru. id_Role harus sudah ada di tabel Role (mis. R1=Admin, R2=User)."""
+#     if db.get(User, payload.NIK):
+#         raise HTTPException(status_code=409, detail="NIK sudah terdaftar")
 
-    user = User(
-        NIK=payload.NIK,
-        Name=payload.Name,
-        Tgl_lahir=payload.Tgl_lahir,
-        Alamat=payload.Alamat,
-        password=hash_password(payload.password),
-        id_Role=payload.id_Role,
-    )
-    db.add(user)
-    try:
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        raise HTTPException(status_code=400, detail="id_Role tidak valid")
-    db.refresh(user)
-    return _to_user_out(db, user)
+#     user = User(
+#         NIK=payload.NIK,
+#         Name=payload.Name,
+#         Tgl_lahir=payload.Tgl_lahir,
+#         Alamat=payload.Alamat,
+#         password=hash_password(payload.password),
+#         id_Role=payload.id_Role,
+#     )
+#     db.add(user)
+#     try:
+#         db.commit()
+#     except IntegrityError:
+#         db.rollback()
+#         raise HTTPException(status_code=400, detail="id_Role tidak valid")
+#     db.refresh(user)
+#     return _to_user_out(db, user)
 
 
 @router.post("/login", response_model=Token)

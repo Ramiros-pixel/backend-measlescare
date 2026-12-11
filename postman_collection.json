@@ -1,8 +1,8 @@
 {
   "info": {
     "_postman_id": "b7e2f1a0-huawei-ict-backend",
-    "name": "Huawei ICT Backend API",
-    "description": "Koleksi Postman untuk backend FastAPI Huawei ICT.\n\n## Cara pakai\n1. Jalankan server: `py main.py` (port 8000).\n2. Panggil **Auth > Login** (admin atau user) — token otomatis tersimpan ke variabel koleksi `access_token`.\n3. Endpoint berlabel *(Bearer)* otomatis memakai token tersebut.\n\n## Role\n- **R1 Admin**: lihat history semua user, filter `?nik=`, daftar user.\n- **R2 User**: hanya riwayat miliknya sendiri (403 bila akses orang lain).\n\nAkun seed: `admin / admin123`.",
+    "name": "MeaslesCare Backend API",
+    "description": "Koleksi Postman untuk pengujian API backend FastAPI MeaslesCare.\n\n## Cara pakai\n1. Jalankan server: `uvicorn app.main:app --port 8000`.\n2. Register user uji, lalu jalankan **Auth > Login (User)** atau **Login (Admin)**. Token otomatis disimpan pada variabel `access_token`.\n3. Jalankan request sesuai urutan: login → catat gejala → evaluasi sistem pakar / rekonsiliasi.\n4. Ganti variabel `access_token` dengan login yang sesuai untuk menguji hak akses role.\n\n## Role\n- **R1 Admin**: dapat melihat history seluruh user.\n- **R2 User**: hanya dapat melihat riwayat miliknya sendiri.\n\nAkun admin seed: `admin / admin123`. Endpoint kiosk memerlukan perangkat aktif dan `X-Kiosk-Key`; endpoint citra memerlukan base64/gambar uji.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -29,6 +29,18 @@
     {
       "key": "id_cam",
       "value": ""
+    },
+    {
+      "key": "kiosk_key",
+      "value": "ISI_DENGAN_X_KIOSK_KEY"
+    },
+    {
+      "key": "kiosk_session",
+      "value": ""
+    },
+    {
+      "key": "face_image_base64",
+      "value": "GANTI_DENGAN_BASE64_JPEG"
     }
   ],
   "item": [
@@ -69,7 +81,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"NIK\": \"3201234567890001\",\n  \"Name\": \"Bagas Pratama\",\n  \"Tgl_lahir\": \"2003-05-17\",\n  \"Alamat\": \"Jl. Merdeka No. 10, Bandung\",\n  \"id_Role\": \"R2\",\n  \"password\": \"rahasia123\"\n}",
+              "raw": "{\n  \"NIK\": \"3201234567890001\",\n  \"Name\": \"Bagas Pratama\",\n  \"Tempat_Tgl_Lahir\": \"Bandung, 2003-05-17\",\n  \"Golongan_darah\": \"O\",\n  \"Email\": \"bagas.test@example.com\",\n  \"Alamat\": \"Jl. Merdeka No. 10, Bandung\",\n  \"id_Role\": \"R2\",\n  \"password\": \"rahasia123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -87,7 +99,7 @@
                 "register"
               ]
             },
-            "description": "Daftar akun baru. id_Role: R1=Admin, R2=User. Respons 201; 409 bila NIK sudah ada."
+            "description": "Daftar akun baru. Body memakai field UserCreate saat ini. id_Role: R1=Admin, R2=User. Respons 201; 409 bila NIK sudah ada. Jalankan sekali; NIK yang sudah terdaftar akan mendapat 409."
           },
           "response": []
         },
@@ -917,6 +929,392 @@
               ]
             },
             "description": "Login tanpa password memakai 1 frame wajah. Token disimpan ke access_token seperti login biasa. 401 bila wajah tidak dikenali / model belum dilatih."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Sistem Pakar",
+      "item": [
+        {
+          "name": "Daftar Master Gejala",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/pakar/master-gejala",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "pakar",
+                "master-gejala"
+              ]
+            },
+            "description": "Mengambil daftar gejala aktif. Membutuhkan JWT user/admin atau sesi kiosk."
+          },
+          "response": []
+        },
+        {
+          "name": "Evaluasi Sistem Pakar",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_gejala\": \"{{id_gejala}}\",\n  \"jawaban\": [\n    { \"kode_gejala\": \"DEMAM\", \"nilai\": 1 },\n    { \"kode_gejala\": \"RUAM\", \"nilai\": 1 },\n    { \"kode_gejala\": \"RUAM_MENYELURUH\", \"nilai\": 1 },\n    { \"kode_gejala\": \"BATUK\", \"nilai\": 1 },\n    { \"kode_gejala\": \"PILEK\", \"nilai\": 1 },\n    { \"kode_gejala\": \"MATA_MERAH\", \"nilai\": 1 },\n    { \"kode_gejala\": \"SESAK\", \"nilai\": 0 },\n    { \"kode_gejala\": \"KEJANG\", \"nilai\": 0 },\n    { \"kode_gejala\": \"PENURUNAN_KESADARAN\", \"nilai\": 0 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/pakar/evaluasi",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "pakar",
+                "evaluasi"
+              ]
+            },
+            "description": "Evaluasi aturan sistem pakar untuk catatan gejala. Jalankan Catat Gejala lebih dulu; `id_gejala` akan tersimpan otomatis. Contoh jawaban memakai sembilan kode gejala wajib."
+          },
+          "response": []
+        },
+        {
+          "name": "Hasil Sistem Pakar",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/pakar/hasil/{{id_gejala}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "pakar",
+                "hasil",
+                "{{id_gejala}}"
+              ]
+            },
+            "description": "Ambil hasil evaluasi yang tersimpan untuk catatan gejala."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Rekonsiliasi Bukti Klinis",
+      "item": [
+        {
+          "name": "Evaluasi Rekonsiliasi",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_gejala\": \"{{id_gejala}}\",\n  \"cv_prediction\": \"Measles\",\n  \"cv_confidence\": 0.7,\n  \"cv_status\": \"completed\",\n  \"expert_category\": \"screening_review\",\n  \"safety_alert\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/reconciliation/evaluate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reconciliation",
+                "evaluate"
+              ]
+            },
+            "description": "Gabungkan bukti CV, suhu pada catatan, dan hasil sistem pakar. Nilai contoh hanya untuk uji API; hasil bukan diagnosis medis."
+          },
+          "response": []
+        },
+        {
+          "name": "Ambil Rekonsiliasi",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/reconciliation/{{id_gejala}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reconciliation",
+                "{{id_gejala}}"
+              ]
+            },
+            "description": "Ambil hasil rekonsiliasi yang sudah dibuat untuk catatan gejala."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "MeaslesWatch AI",
+      "item": [
+        {
+          "name": "Prediksi Citra Ruam",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Pilih file JPEG, PNG, atau WebP (maks. 10 MB)."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/measles/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "measles",
+                "predict"
+              ]
+            },
+            "description": "Unggah citra ruam untuk skrining AI. Pilih berkas pada field `file`; endpoint ini tidak memerlukan login. Respons memuat disclaimer bahwa hasil bukan diagnosis medis."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Kiosk (perlu perangkat aktif)",
+      "item": [
+        {
+          "name": "Identifikasi RFID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Kiosk-Key",
+                "value": "{{kiosk_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rfid_uid\": \"E0040100ABCDEF0001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/kiosk/identify-rfid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "kiosk",
+                "identify-rfid"
+              ]
+            },
+            "description": "Memerlukan X-Kiosk-Key perangkat aktif dan RFID yang sudah terdaftar."
+          },
+          "response": []
+        },
+        {
+          "name": "Buat Sesi Kiosk (NIK + verifikasi wajah)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.access_token) pm.collectionVariables.set('kiosk_session', j.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Kiosk-Key",
+                "value": "{{kiosk_key}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"NIK\": \"{{nik_user}}\",\n  \"image\": \"{{face_image_base64}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/kiosk-session/create",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "kiosk-session",
+                "create"
+              ]
+            },
+            "description": "Memerlukan perangkat kiosk aktif, NIK pasien terdaftar, serta frame wajah JPEG/PNG base64 yang cocok. Token sesi disimpan otomatis bila berhasil."
+          },
+          "response": []
+        },
+        {
+          "name": "Catat Gejala via Sesi Kiosk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Kiosk-Key",
+                "value": "{{kiosk_key}}"
+              },
+              {
+                "key": "X-Kiosk-Session",
+                "value": "{{kiosk_session}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"Suhu\": 37.2,\n  \"Batuk\": \"ringan\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/kiosk-session/gejala",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "kiosk-session",
+                "gejala"
+              ]
+            },
+            "description": "Memerlukan X-Kiosk-Key dan X-Kiosk-Session yang belum kedaluwarsa. Catatan dibuat untuk pasien yang terikat pada sesi."
+          },
+          "response": []
+        },
+        {
+          "name": "Tutup Sesi Kiosk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Kiosk-Key",
+                "value": "{{kiosk_key}}"
+              },
+              {
+                "key": "X-Kiosk-Session",
+                "value": "{{kiosk_session}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/kiosk-session/revoke",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "kiosk-session",
+                "revoke"
+              ]
+            },
+            "description": "Menutup sesi kiosk aktif."
           },
           "response": []
         }
