@@ -103,7 +103,7 @@ def on_startup() -> None:
     """
 
     from app.core.security import hash_password
-    from app.models.gejala import Role, User
+    from app.models.gejala import KioskDevice, Role, User
 
     # 1. Membuat tabel yang belum tersedia
     Base.metadata.create_all(bind=engine)
@@ -128,6 +128,23 @@ def on_startup() -> None:
                 )
 
         db.commit()
+
+        # Sinkronkan satu perangkat kiosk yang dikelola dari environment.
+        # Secret hanya disimpan sebagai bcrypt hash di database.
+        if settings.KIOSK_API_KEY:
+            kiosk_device = db.get(KioskDevice, settings.KIOSK_DEVICE_ID)
+            if kiosk_device is None:
+                kiosk_device = KioskDevice(
+                    id_device=settings.KIOSK_DEVICE_ID,
+                    nama_device="ESP32 Kiosk",
+                    secret_hash=hash_password(settings.KIOSK_API_KEY),
+                    aktif=True,
+                )
+                db.add(kiosk_device)
+            else:
+                kiosk_device.secret_hash = hash_password(settings.KIOSK_API_KEY)
+            db.commit()
+            print(f">> Kiosk device siap: {settings.KIOSK_DEVICE_ID}")
 
         # 3. Seeder Akun Admin Awal
         if db.get(User, "admin") is None:

@@ -1,0 +1,32 @@
+# Environment
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+integrasi_sensor/*.env
+!integrasi_sensor/*.example.env
+integrasi_sensor/esp32/secrets.h
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Dataset wajah dan data biometrik
+process-recognition/dataset/
+process-recognation/dataset/
+
+# Model hasil training
+process-recognition/*.yml
+process-recognition/*.yaml
+process-recognition/*.onnx
+process-recognation/*.yml
+process-recognation/*.yaml
+process-recognation/*.onnx
+
+# Cache, backup, dan file sementara
+.vscode/
+.pytest_cache/
+.mypy_cache/
+backups/

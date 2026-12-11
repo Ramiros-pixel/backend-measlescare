@@ -32,6 +32,7 @@ services:
       SECRET_KEY: "${SECRET_KEY}"
       ACCESS_TOKEN_EXPIRE_MINUTES: "${ACCESS_TOKEN_EXPIRE_MINUTES}"
       KIOSK_API_KEY: "${KIOSK_API_KEY}"
+      KIOSK_DEVICE_ID: "${KIOSK_DEVICE_ID:-esp32-kiosk-01}"
       MQTT_ALLOWED_DEVICES: "${MQTT_ALLOWED_DEVICES:-kiosk-01,ESP32_SENSOR_01}"
       # API_PREFIX kosong karena funnel mount di /api dan melepas prefix sebelum proxy
       API_PREFIX: ""
@@ -49,7 +50,7 @@ services:
     container_name: huawei-mosquitto
     restart: unless-stopped
     ports:
-      - "1883:1883"
+      - "1884:1883"
     volumes:
       - ./mosquitto/config:/mosquitto/config:ro
       - mosquitto_data:/mosquitto/data

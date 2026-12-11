@@ -1,0 +1,26 @@
+--- a/Documentation.md
++++ b/Documentation.md
+@@ -268,6 +268,23 @@
+ 
+ ## Integrasi Sensor (MQTT -> Database)
+ 
++### Mode langsung ESP32 melalui Tailscale Funnel
++
++Firmware ESP32 dapat mengirim data langsung melalui HTTPS pada port 443, tanpa MQTT bridge. URL API memakai mount Funnel `/api`, misalnya `https://orangepi4pro-2.tail2d4b04.ts.net/api`.
++
++Urutan request perangkat:
++
++1. `POST /kiosk-session/identify-rfid` dengan header `X-Kiosk-Key` dan body `{ "rfid_uid": "..." }`. Kartu harus sudah tertaut ke akun di `patient_cards`. Backend membuat sesi kiosk 20 menit dan mengembalikan `access_token`.
++2. `POST /kiosk-session/reading` dengan header `X-Kiosk-Key` dan payload telemetri (`event_id`, `device_id`, `rfid_uid`, `object_temp`, `ambient_temp`, `uptime_ms`, `source_format`). Backend mengembalikan status `ACCEPTED` atau status penolakan yang tercatat di `sensor_readings`.
++3. Setelah status `ACCEPTED`, `POST /kiosk-session/gejala` dengan header `X-Kiosk-Key`, `X-Kiosk-Session: <access_token>`, dan body `{ "Suhu": 36.7, "Batuk": null }` untuk menyimpan catatan pada `Gejala`.
++4. `POST /kiosk-session/revoke` dengan kedua header tersebut untuk menutup sesi.
++
++`KIOSK_API_KEY` dan `KIOSK_DEVICE_ID` pada environment backend mengelola satu perangkat kiosk. Saat startup, backend membuat atau menyegarkan hash secret perangkat di tabel `kioskdevices`; secret mentah tidak disimpan di database. `device_id` pada payload sensor harus tercantum di `MQTT_ALLOWED_DEVICES` (default mencakup `ESP32_SENSOR_01`). Jangan gunakan key yang sama untuk perangkat tambahan.
++
++Sketch Arduino dan contoh konfigurasi pin ESP32 ada di `integrasi_sensor/esp32/`. HTTPS memverifikasi sertifikat CA; jangan menonaktifkan verifikasi TLS. Hasil sensor merupakan alat bantu pencatatan, bukan diagnosis.
++
++Mode MQTT di bawah tetap tersedia untuk publisher/bridge yang sudah ada.
++
+ ### `GET /api/kiosk-session/reading/latest`
+ 
+ - **Auth:** header `X-Kiosk-Key` dan `X-Kiosk-Session` (sesi aktif, terikat device).

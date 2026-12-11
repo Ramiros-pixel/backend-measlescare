@@ -1,10 +1,7 @@
 {
   "project": "backend-measlescare",
   "convention": "1 folder per file; subfolder per prompt",
-
-
-  "updated_at": "2026-12-10T21:40:32+07:00",
-
+  "updated_at": "2026-12-11T05:30:10+00:00",
   "tracks": [
     {
       "file": "AGENTS.md",
@@ -250,6 +247,83 @@
       "summary": "skrip-tailscale-funnel",
       "prompt": "integrasikan backend dengan menggunakan funnel tailscale",
       "at": "2026-12-04T04:34:26+00:00"
+    },
+    {
+      "file": "Dockerfile",
+      "folder": "Dockerfile/001_2026-12-11_perbaiki-urutan-dockerfile",
+      "summary": "perbaiki-urutan-dockerfile",
+      "prompt": "kenapa ketika build docker error langsung speerti ini",
+      "at": "2026-12-11T03:57:28+00:00"
+    },
+    {
+      "file": ".env",
+      "folder": ".env/001_2026-12-11_buat-env-compose",
+      "summary": "buat-env-compose",
+      "prompt": "yaudah buatinn .env nya",
+      "at": "2026-12-11T04:20:45+00:00"
+    },
+    {
+      "file": ".env.example",
+      "folder": ".env.example/002_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": ".gitignore",
+      "folder": ".gitignore/001_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": "Documentation.md",
+      "folder": "Documentation.md/005_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": "HARDWARE_DOCUMENTATION.md",
+      "folder": "HARDWARE_DOCUMENTATION.md/002_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": "app/core/config.py",
+      "folder": "app__core__config.py/001_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": "app/main.py",
+      "folder": "app__main.py/002_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": "docker-compose.yml",
+      "folder": "docker-compose.yml/002_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": "integrasi_sensor/esp32/measlescare_esp32.ino",
+      "folder": "integrasi_sensor__esp32__measlescare_esp32.ino/001_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
+    },
+    {
+      "file": "integrasi_sensor/esp32/secrets.example.h",
+      "folder": "integrasi_sensor__esp32__secrets.example.h/001_2026-12-11_integrasi-esp32-https-funnel",
+      "summary": "integrasi-esp32-https-funnel",
+      "prompt": "buatkan code yang compatible dengan esp32 dong untuk integrasi langsung ke backend docker dengan mengambil tailscale funnel ...",
+      "at": "2026-12-11T05:30:10+00:00"
     }
   ]
 }

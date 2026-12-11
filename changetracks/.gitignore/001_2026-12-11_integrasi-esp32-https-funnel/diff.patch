@@ -1,0 +1,15 @@
+--- a/.gitignore
++++ b/.gitignore
+@@ -6,6 +6,7 @@
+ !.env.example
+ integrasi_sensor/*.env
+ !integrasi_sensor/*.example.env
++integrasi_sensor/esp32/secrets.h
+ 
+ # Python cache
+ __pycache__/
+@@ -28,4 +29,4 @@
+ .vscode/
+ .pytest_cache/
+ .mypy_cache/
+-backups/+backups/

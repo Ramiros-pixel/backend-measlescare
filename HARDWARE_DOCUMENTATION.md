@@ -11,6 +11,8 @@ Dokumentasi hardware & sistem kerja integrasi sensor kiosk: **GPIO tiap sensor**
 | Transport data | MQTT QoS 1 via broker Mosquitto (Docker / native) |
 | Penerima data | `integrasi_sensor/bridge/mqtt_bridge.py` → MySQL `db_huawei` |
 
+Untuk wiring ESP32 dan pengiriman langsung melalui HTTPS Funnel, lihat bagian 6.
+
 > [!IMPORTANT]
 > **Status Verifikasi Hardware:**
 > Pemetaan pin header 40-pin Orange Pi 4 Pro (Allwinner A733) di bawah ini merupakan konfigurasi device-tree kernel Linux 6.6 (`sun60iw2`) melalui overlay `i2c0` dan `spi3-cs0-cs1-spidev`. Pemetaan ini **berstatus perlu verifikasi lebih lanjut terhadap skematik resmi board dan pengukuran tegangan fisik sebelum implementasi produksi**. Pada audit Phase 4, pengujian software dan integrasi MQTT berhasil (PASS), namun sensor fisik MLX90614 dan reader MFRC522 **belum terdeteksi secara fisik** (jalur I2C 0.0V / SPI register 0x37 mengembalikan `0xFF`). Jangan mengklaim sensor fisik berfungsi sebelum pengujian langsung di board membuktikan pembacaan nyata.
@@ -224,3 +226,32 @@ Pengaturan (opsional, `integrasi_sensor/config.example.env`):
 | `koneksi ditolak broker` | broker belum up / port beda; autentikasi aktif tapi `MQTT_USER` kosong |
 | Bridge tidak menyimpan | kartu di luar rentang suhu (25–45 °C); cek log `--verbose` |
 | NIK tabrakan (jarang) | hash 8 byte mod 10^16 — probabilitas sangat kecil; data sudah ada di `Users` dengan NIK sama, dilewati & dicatat log |
+
+---
+
+## 6. ESP32 — pengiriman langsung melalui HTTPS Funnel
+
+Sketch Arduino ada di `integrasi_sensor/esp32/measlescare_esp32.ino`. Mode ini membaca kedua sensor di ESP32 dan mengirim data langsung ke backend melalui HTTPS port 443; MQTT broker dan bridge Python tidak dipakai.
+
+### 6.1 Pin ESP32
+
+| Perangkat | Pin modul | GPIO ESP32 |
+| :--- | :--- | ---: |
+| MLX90614 | SDA | 21 |
+| MLX90614 | SCL | 22 |
+| MFRC522 | SDA/SS | 5 |
+| MFRC522 | RST | 27 |
+| MFRC522 | SCK | 18 |
+| MFRC522 | MISO | 19 |
+| MFRC522 | MOSI | 23 |
+
+Satukan GND ESP32 dan kedua modul. MFRC522 harus memakai catu 3.3V; jangan memberi 5V pada pin logikanya.
+
+### 6.2 Setup dan alur
+
+1. Salin `secrets.example.h` menjadi `secrets.h`, lalu isi kredensial Wi-Fi dan `KIOSK_API_KEY` backend. Jangan commit `secrets.h`.
+2. Gunakan Arduino-ESP32 core 3.x dan pasang library MFRC522, Adafruit MLX90614, dan ArduinoJson 7.
+3. Pastikan backend berjalan, Funnel aktif pada `/api`, `SENSOR_DEVICE_ID` ada di `MQTT_ALLOWED_DEVICES`, dan kartu RFID pasien sudah terdaftar.
+4. Sketch membuat sesi dari UID kartu, mengirim telemetri ke `POST /api/kiosk-session/reading`, lalu menyimpan catatan suhu ke `Gejala` melalui `POST /api/kiosk-session/gejala`. Sesi ditutup setelah selesai.
+
+`KIOSK_API_KEY` dicocokkan sebagai perangkat kiosk backend. Backend membuat atau menyegarkan hash perangkat yang dikonfigurasi melalui `KIOSK_DEVICE_ID` saat startup. Waktu ESP32 disinkronkan lewat NTP untuk validasi TLS dengan CA bundle bawaan. Serial monitor tidak mencetak UID atau token sesi.

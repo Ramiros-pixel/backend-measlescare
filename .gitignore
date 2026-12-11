@@ -6,6 +6,7 @@ venv/
 !.env.example
 integrasi_sensor/*.env
 !integrasi_sensor/*.example.env
+integrasi_sensor/esp32/secrets.h
 
 # Python cache
 __pycache__/

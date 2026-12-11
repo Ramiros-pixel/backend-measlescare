@@ -1,0 +1,7 @@
+--- a/.env.example
++++ b/.env.example
+@@ -13,3 +13,4 @@
+ DEVICE_ID=kiosk-01
+ MQTT_ALLOWED_DEVICES=kiosk-01,ESP32_SENSOR_01
+ KIOSK_API_KEY=isi-kunci-kiosk-yang-sama-dengan-config-sensor
++KIOSK_DEVICE_ID=esp32-kiosk-01
